@@ -1,6 +1,6 @@
 import 'package:data_migration/data_migration.dart';
 
-main() async {
+Future<void> main() async {
   // The first time, I thought a single `int` would be enough to represent
   // my data structure.
   //
@@ -10,21 +10,46 @@ main() async {
   // I apply a `DataMigration` to preserve the data
   // saved in previous versions of the application.
 
-  final _migrator = DataMigrationManager(
+  final migrator = DataMigrationManager(
     [
-      CounterV1DataMigration(),
-      CounterV2DataMigration(),
+      // int <-> SimpleCounter, synchronous
+      DataMigration(
+        fromVersion: 1,
+        toVersion: 2,
+        up: (data) => SimpleCounter(data as int).toJson(),
+        down: (data) => SimpleCounter.fromJson(data).count,
+      ),
+      // SimpleCounter <-> Counters, asynchronous up
+      DataMigration(
+        fromVersion: 2,
+        toVersion: 3,
+        up: (data) async {
+          final counter = SimpleCounter.fromJson(data);
+          return Counters([counter.count]).toJson();
+        },
+        down: (data) {
+          final counters = Counters.fromJson(data);
+          return SimpleCounter(counters.counts.first).toJson();
+        },
+      ),
     ],
   );
 
-  final migrated1 = await _migrator.migrateIfNeeded(3, fromVersion: 1);
-  print(Counters.fromJson(migrated1));
+  // Only synchronous callbacks are applied: no `await` needed.
+  final simple = migrator.migrateIfNeeded(3, fromVersion: 1, toVersion: 2);
+  print(SimpleCounter.fromJson(simple));
 
-  final migrated2 = await _migrator.migrateIfNeeded(
-    SimpleCounter(2).toJson(),
-    fromVersion: 2,
+  // The asynchronous migration is applied: `await` the result.
+  final latest = await migrator.migrateIfNeeded(3, fromVersion: 1);
+  print(Counters.fromJson(latest));
+
+  // Go back to the first version of the data.
+  final original = await migrator.migrateIfNeeded(
+    latest,
+    fromVersion: 3,
+    toVersion: 1,
   );
-  print(Counters.fromJson(migrated2));
+  print('int: $original');
 }
 
 class Counters {
@@ -58,36 +83,9 @@ class SimpleCounter {
   Map<String, dynamic> toJson() {
     return {'count': count};
   }
-}
-
-class CounterV1DataMigration implements DataMigration {
-  const CounterV1DataMigration();
 
   @override
-  int get fromVersion => 1;
-
-  @override
-  int get toVersion => 2;
-
-  @override
-  Future<dynamic> migrate(dynamic data) async {
-    final counter = SimpleCounter(data as int);
-    return counter.toJson();
-  }
-}
-
-class CounterV2DataMigration implements DataMigration {
-  const CounterV2DataMigration();
-
-  @override
-  int get fromVersion => 2;
-
-  @override
-  int get toVersion => 3;
-
-  @override
-  Future<dynamic> migrate(dynamic data) async {
-    final counter = SimpleCounter.fromJson(data);
-    return Counters([counter.count]).toJson();
+  String toString() {
+    return 'count: $count';
   }
 }
