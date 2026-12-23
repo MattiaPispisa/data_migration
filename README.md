@@ -11,7 +11,7 @@ versions, synchronously or asynchronously.
 
 ```yaml
 dependencies:
-  data_migration: ^2.0.0
+  data_migration:
 ```
 
 ## How to use
@@ -95,51 +95,6 @@ All of them extend `DataMigrationException`.
 | `DataMigrationException`              | a callback fails; `message` is the original error                                      |
 
 The path and missing callback checks happen before any callback runs.
-
-## Migrating from 1.x
-
-`DataMigration` is no longer an interface to implement: pass the body of `migrate` as `up`.
-
-Before:
-
-```dart
-class CounterV1DataMigration implements DataMigration {
-  const CounterV1DataMigration();
-
-  @override
-  int get fromVersion => 1;
-
-  @override
-  int get toVersion => 2;
-
-  @override
-  Future<dynamic> migrate(dynamic data) async {
-    return {'count': data};
-  }
-}
-```
-
-After:
-
-```dart
-final counterV1DataMigration = DataMigration(
-  fromVersion: 1,
-  toVersion: 2,
-  up: (data) => {'count': data},
-  down: (data) => (data as Map<String, dynamic>)['count'], // optional
-);
-```
-
-On the manager, `migrateIfNeeded` is now `migrate`, with the same arguments:
-
-```dart
-// before
-await migrator.migrateIfNeeded(data, fromVersion: 1);
-// after
-await migrator.migrate(data, fromVersion: 1);
-```
-
-See the [changelog](./CHANGELOG.md) for all the breaking changes.
 
 ## Examples
 
