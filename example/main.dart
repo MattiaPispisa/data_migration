@@ -35,11 +35,11 @@ Future<void> main() async {
     ],
   );
 
-  // Only synchronous callbacks are applied: no `await` needed.
-  final simple = migrator.migrateIfNeeded(3, fromVersion: 1, toVersion: 2);
+  // Only synchronous callbacks are applied: the data is returned directly.
+  final simple = migrator.migrateIfNeededSync(3, fromVersion: 1, toVersion: 2);
   print(SimpleCounter.fromJson(simple));
 
-  // The asynchronous migration is applied: `await` the result.
+  // An asynchronous callback is applied: `await` the result.
   final latest = await migrator.migrateIfNeeded(3, fromVersion: 1);
   print(Counters.fromJson(latest));
 

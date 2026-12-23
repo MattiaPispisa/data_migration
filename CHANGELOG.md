@@ -8,13 +8,12 @@
 - `fromVersion` must be lower than `toVersion`, otherwise `InvalidMigrationVersionsException` is thrown: swap the versions and describe the reverse step with `down`
 - Two migrations with the same `fromVersion` or the same `toVersion` throw `AmbiguousMigrationException`: keep a single migration for each step
 - An incomplete path throws `MigrationPathNotFoundException`: register every step between the version of your data and the target one
-- `migrateIfNeeded` returns `FutureOr<dynamic>` instead of `Future<dynamic>` and can throw immediately: use `try`/`catch` around an `await`, not only `.catchError`
 
 ### Added
 
 - Downgrades: `down` callbacks and the optional `toVersion` parameter of `migrateIfNeeded`
-- Synchronous migrations: the result is a direct value when every applied callback is synchronous
-- `InvalidMigrationVersionsException`, `AmbiguousMigrationException`, `MigrationPathNotFoundException`, `MissingUpMigrationException` and `MissingDownMigrationException`
+- Synchronous migrations: callbacks can return a direct value, and `migrateIfNeededSync` returns the migrated data without a `Future`
+- `InvalidMigrationVersionsException`, `AmbiguousMigrationException`, `MigrationPathNotFoundException`, `MissingUpMigrationException`, `MissingDownMigrationException` and `AsyncMigrationException`
 
 ## [1.0.0] - 2024-08-11
 

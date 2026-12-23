@@ -1,6 +1,8 @@
+/// {@template data_migration_exception}
 /// base class for data migration exceptions
+/// {@endtemplate}
 class DataMigrationException implements Exception {
-  /// constructor
+  /// {@macro data_migration_exception}
   const DataMigrationException([this.message]);
 
   /// message
@@ -12,10 +14,12 @@ class DataMigrationException implements Exception {
   }
 }
 
+/// {@template invalid_migration_versions_exception}
 /// Thrown when a migration does not have a `fromVersion` lower than its
 /// `toVersion`.
+/// {@endtemplate}
 class InvalidMigrationVersionsException extends DataMigrationException {
-  /// Creates the exception for the invalid [fromVersion] and [toVersion].
+  /// {@macro invalid_migration_versions_exception}
   const InvalidMigrationVersionsException(this.fromVersion, this.toVersion)
       : super(
           'fromVersion ($fromVersion) must be lower than '
@@ -29,10 +33,12 @@ class InvalidMigrationVersionsException extends DataMigrationException {
   final int toVersion;
 }
 
+/// {@template ambiguous_migration_exception}
 /// Thrown when several migrations start from the same version or arrive at the
 /// same version.
+/// {@endtemplate}
 class AmbiguousMigrationException extends DataMigrationException {
-  /// Creates the exception for the ambiguous [version].
+  /// {@macro ambiguous_migration_exception}
   const AmbiguousMigrationException(this.version)
       : super(
           'several migrations start from or arrive at version $version',
@@ -42,9 +48,11 @@ class AmbiguousMigrationException extends DataMigrationException {
   final int version;
 }
 
+/// {@template migration_path_not_found_exception}
 /// Thrown when the migrations do not connect two versions.
+/// {@endtemplate}
 class MigrationPathNotFoundException extends DataMigrationException {
-  /// Creates the exception for the path from [fromVersion] to [toVersion].
+  /// {@macro migration_path_not_found_exception}
   const MigrationPathNotFoundException(this.fromVersion, this.toVersion)
       : super('no migration path from version $fromVersion to $toVersion');
 
@@ -55,10 +63,11 @@ class MigrationPathNotFoundException extends DataMigrationException {
   final int toVersion;
 }
 
+/// {@template missing_up_migration_exception}
 /// Thrown when a migration needed to go up has no `up` callback.
+/// {@endtemplate}
 class MissingUpMigrationException extends DataMigrationException {
-  /// Creates the exception for the migration between [fromVersion] and
-  /// [toVersion].
+  /// {@macro missing_up_migration_exception}
   const MissingUpMigrationException(this.fromVersion, this.toVersion)
       : super('migration $fromVersion-$toVersion has no up callback');
 
@@ -69,12 +78,32 @@ class MissingUpMigrationException extends DataMigrationException {
   final int toVersion;
 }
 
+/// {@template missing_down_migration_exception}
 /// Thrown when a migration needed to go down has no `down` callback.
+/// {@endtemplate}
 class MissingDownMigrationException extends DataMigrationException {
-  /// Creates the exception for the migration between [fromVersion] and
-  /// [toVersion].
+  /// {@macro missing_down_migration_exception}
   const MissingDownMigrationException(this.fromVersion, this.toVersion)
       : super('migration $fromVersion-$toVersion has no down callback');
+
+  /// The `fromVersion` of the migration.
+  final int fromVersion;
+
+  /// The `toVersion` of the migration.
+  final int toVersion;
+}
+
+/// {@template async_migration_exception}
+/// Thrown when a synchronous migration applies a callback which returns a
+/// `Future`.
+/// {@endtemplate}
+class AsyncMigrationException extends DataMigrationException {
+  /// {@macro async_migration_exception}
+  const AsyncMigrationException(this.fromVersion, this.toVersion)
+      : super(
+          'migration $fromVersion-$toVersion is asynchronous, '
+          'use migrateIfNeeded',
+        );
 
   /// The `fromVersion` of the migration.
   final int fromVersion;

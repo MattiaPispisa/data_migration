@@ -65,25 +65,20 @@ omitted, when the data is already at or past the latest version (or there are no
 
 ### Sync or async
 
-Callbacks can return a value or a `Future`. `migrateIfNeeded` returns a `FutureOr<dynamic>`: a
-direct value if every applied callback is synchronous, otherwise a `Future`.
+Callbacks can return a value or a `Future`. `migrateIfNeeded` accepts both and always returns a
+`Future`, which also reports every error.
+
+Where you can't use `await` (a `fromJson`, a constructor, the initial state of a widget), use
+`migrateIfNeededSync`: it takes the same arguments, returns the data directly and throws the errors
+immediately.
 
 ```dart
-// only synchronous callbacks are applied, `await` is not needed
-final counter = migrator.migrateIfNeeded(3, fromVersion: 1, toVersion: 2);
+final counter = migrator.migrateIfNeededSync(3, fromVersion: 1, toVersion: 2);
 // {count: 3}
 ```
 
-`await` is valid in both cases. Since errors can be thrown immediately instead of through a
-`Future`, handle them with `try`/`catch` around an `await`: `.catchError` alone does not catch them.
-
-```dart
-try {
-  await migrator.migrateIfNeeded(3, fromVersion: 1, toVersion: 4);
-} on DataMigrationException catch (error) {
-  print(error);
-}
-```
+Every callback it applies must be synchronous, otherwise it throws `AsyncMigrationException`. This
+is known only by running the callback, so the previous ones have already run.
 
 ### Exceptions
 
@@ -96,9 +91,10 @@ All of them extend `DataMigrationException`.
 | `MigrationPathNotFoundException`      | the migrations do not connect `fromVersion` to the target version                      |
 | `MissingUpMigrationException`         | a migration needed to go up has no `up` callback                                       |
 | `MissingDownMigrationException`       | a migration needed to go down has no `down` callback                                   |
+| `AsyncMigrationException`             | `migrateIfNeededSync` applies a callback that returns a `Future`                       |
 | `DataMigrationException`              | a callback fails; `message` is the original error                                      |
 
-The path and callback checks of `migrateIfNeeded` happen before any callback runs.
+The path and missing callback checks happen before any callback runs.
 
 ## Migrating from 1.x
 
@@ -133,6 +129,8 @@ final counterV1DataMigration = DataMigration(
   down: (data) => (data as Map<String, dynamic>)['count'], // optional
 );
 ```
+
+`migrateIfNeeded` is used as before.
 
 See the [changelog](./CHANGELOG.md) for all the breaking changes.
 

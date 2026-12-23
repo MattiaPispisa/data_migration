@@ -1,9 +1,10 @@
 import 'dart:async';
-import 'dart:math';
+import 'dart:math' as math;
 
 import 'package:data_migration/src/data_migration.dart';
 import 'package:data_migration/src/exceptions.dart';
 
+/// {@template data_migration_manager}
 /// Applies a list of [DataMigration]s to move data between versions.
 ///
 /// ```dart
@@ -23,30 +24,43 @@ import 'package:data_migration/src/exceptions.dart';
 ///   toVersion: 1,
 /// );
 /// ```
+/// {@endtemplate}
 class DataMigrationManager {
-  /// Creates a manager with a copy of [migrations], in any order.
+  /// {@macro data_migration_manager}
+  ///
+  /// The [migrations] are copied and can be in any order.
   ///
   /// Throws [AmbiguousMigrationException] if two migrations have the same
   /// `fromVersion` or the same `toVersion`.
-  DataMigrationManager(List<DataMigration> migrations)
-      : _migrations = List<DataMigration>.unmodifiable(migrations) {
-    final fromVersions = <int>{};
-    final toVersions = <int>{};
+  DataMigrationManager(List<DataMigration> migrations) {
+    for (final migration in migrations) {
+      final from = migration.fromVersion;
+      final to = migration.toVersion;
 
-    for (final migration in _migrations) {
-      if (!fromVersions.add(migration.fromVersion)) {
-        throw AmbiguousMigrationException(migration.fromVersion);
+      if (_byFromVersion.containsKey(from)) {
+        throw AmbiguousMigrationException(from);
       }
-      if (!toVersions.add(migration.toVersion)) {
-        throw AmbiguousMigrationException(migration.toVersion);
+      if (_byToVersion.containsKey(to)) {
+        throw AmbiguousMigrationException(to);
       }
+      _byFromVersion[from] = migration;
+      _byToVersion[to] = migration;
     }
   }
 
-  final List<DataMigration> _migrations;
+  /// The migrations by `fromVersion`, to go up.
+  final _byFromVersion = <int, DataMigration>{};
+
+  /// The migrations by `toVersion`, to go down.
+  final _byToVersion = <int, DataMigration>{};
+
+  /// The highest version among the migrations, null if there are none.
+  late final int? _latestVersion =
+      _byToVersion.isEmpty ? null : _byToVersion.keys.reduce(math.max);
 
   /// Migrates [data] from [fromVersion] to [toVersion].
   ///
+  /// {@template data_migration_manager.versions}
   /// If [toVersion] is omitted, it is the highest version among the
   /// migrations; data already at or beyond it (or with no migrations at all)
   /// is returned unchanged.
@@ -55,15 +69,7 @@ class DataMigrationManager {
   /// applied, if it is lower the `down` callbacks are applied, if it is equal
   /// [data] is returned unchanged.
   ///
-  /// The result is a direct value when every applied callback is synchronous,
-  /// otherwise it is a [Future]. `await` is valid in both cases.
-  ///
-  /// Validation errors and errors of the synchronous callbacks which run
-  /// before the first asynchronous one are thrown immediately, not through a
-  /// [Future]: handle errors with `try`/`catch` around an `await`, since
-  /// `.catchError` alone does not catch them.
-  ///
-  /// Before running any callback, throws:
+  /// Before running any callback, fails with:
   /// * [MigrationPathNotFoundException] if the migrations do not connect
   ///   [fromVersion] to the target version;
   /// * [MissingUpMigrationException] or [MissingDownMigrationException] if a
@@ -71,104 +77,116 @@ class DataMigrationManager {
   ///
   /// An error raised by a callback is reported as a [DataMigrationException]
   /// whose `message` is the original error.
-  FutureOr<dynamic> migrateIfNeeded(
+  /// {@endtemplate}
+  ///
+  /// Callbacks can be synchronous or asynchronous. Every error is reported
+  /// through the returned [Future].
+  ///
+  /// See [migrateIfNeededSync] to get the data without a [Future].
+  Future<dynamic> migrateIfNeeded(
+    dynamic data, {
+    required int fromVersion,
+    int? toVersion,
+  }) async {
+    var current = data;
+
+    for (final step in _steps(fromVersion, toVersion)) {
+      try {
+        current = await step.callback(current);
+      } catch (error, stackTrace) {
+        _fail(error, stackTrace);
+      }
+    }
+
+    return current;
+  }
+
+  /// Synchronously migrates [data] from [fromVersion] to [toVersion].
+  ///
+  /// {@macro data_migration_manager.versions}
+  ///
+  /// Every applied callback must be synchronous: throws
+  /// [AsyncMigrationException] at the first one which returns a [Future]. This
+  /// is known only by running it, so the callbacks before it have already run.
+  ///
+  /// See [migrateIfNeeded] to apply asynchronous callbacks too.
+  dynamic migrateIfNeededSync(
     dynamic data, {
     required int fromVersion,
     int? toVersion,
   }) {
-    final int target;
-    if (toVersion != null) {
-      target = toVersion;
-    } else {
-      if (_migrations.isEmpty) {
-        return data;
-      }
-      target = _migrations.map((migration) => migration.toVersion).reduce(max);
-      if (fromVersion >= target) {
-        return data;
-      }
-    }
-
-    if (target == fromVersion) {
-      return data;
-    }
-
-    return _run(data, _callbacks(fromVersion, target), 0);
-  }
-
-  /// The callbacks to apply, in order, to go from [from] to [to].
-  List<DataMigrationCallback> _callbacks(int from, int to) {
-    final isUp = to > from;
-    final path = <DataMigration>[];
-    var version = from;
-
-    while (version != to) {
-      final step = _adjacent(version, isUp: isUp);
-      if (step == null) {
-        throw MigrationPathNotFoundException(from, to);
-      }
-
-      version = isUp ? step.toVersion : step.fromVersion;
-      if (isUp ? version > to : version < to) {
-        throw MigrationPathNotFoundException(from, to);
-      }
-      path.add(step);
-    }
-
-    return path.map((step) {
-      final callback = isUp ? step.up : step.down;
-      if (callback != null) {
-        return callback;
-      }
-      if (isUp) {
-        throw MissingUpMigrationException(step.fromVersion, step.toVersion);
-      }
-      throw MissingDownMigrationException(step.fromVersion, step.toVersion);
-    }).toList();
-  }
-
-  /// The migration which leaves [version] in the given direction, if any.
-  DataMigration? _adjacent(int version, {required bool isUp}) {
-    for (final migration in _migrations) {
-      if ((isUp ? migration.fromVersion : migration.toVersion) == version) {
-        return migration;
-      }
-    }
-    return null;
-  }
-
-  /// Applies [callbacks] to [data], beginning with the one at [start].
-  ///
-  /// Stays synchronous until a callback returns a [Future].
-  FutureOr<dynamic> _run(
-    dynamic data,
-    List<DataMigrationCallback> callbacks,
-    int start,
-  ) {
     var current = data;
 
-    for (var i = start; i < callbacks.length; i++) {
-      final FutureOr<dynamic> result;
+    for (final step in _steps(fromVersion, toVersion)) {
       try {
-        result = callbacks[i](current);
+        current = step.callback(current);
       } catch (error, stackTrace) {
         _fail(error, stackTrace);
       }
 
-      if (result is Future) {
-        return result.then<dynamic>(
-          (value) => _run(value, callbacks, i + 1),
-          onError: _fail,
+      if (current is Future) {
+        // nobody awaits it: its error must not be reported as unhandled
+        current.ignore();
+        throw AsyncMigrationException(
+          step.migration.fromVersion,
+          step.migration.toVersion,
         );
       }
-      current = result;
     }
 
     return current;
+  }
+
+  /// The steps to apply, in order, to go from [from] to [toVersion], or to the
+  /// latest version if it is null. Empty if there is nothing to do.
+  List<_Step> _steps(int from, int? toVersion) {
+    final to = toVersion ?? math.max(from, _latestVersion ?? from);
+    final isUp = to > from;
+    final migrations = isUp ? _byFromVersion : _byToVersion;
+    final path = <DataMigration>[];
+    var version = from;
+
+    while (version != to) {
+      final migration = migrations[version];
+      if (migration == null) {
+        throw MigrationPathNotFoundException(from, to);
+      }
+
+      version = isUp ? migration.toVersion : migration.fromVersion;
+      if (isUp ? version > to : version < to) {
+        throw MigrationPathNotFoundException(from, to);
+      }
+      path.add(migration);
+    }
+
+    return path.map((migration) {
+      final callback = isUp ? migration.up : migration.down;
+      if (callback != null) {
+        return _Step(migration, callback);
+      }
+      if (isUp) {
+        throw MissingUpMigrationException(
+          migration.fromVersion,
+          migration.toVersion,
+        );
+      }
+      throw MissingDownMigrationException(
+        migration.fromVersion,
+        migration.toVersion,
+      );
+    }).toList();
   }
 
   /// Wraps the [error] of a callback in a [DataMigrationException].
   Never _fail(Object error, StackTrace stackTrace) {
     Error.throwWithStackTrace(DataMigrationException(error), stackTrace);
   }
+}
+
+/// A [migration] with its [callback] for the direction to apply.
+class _Step {
+  const _Step(this.migration, this.callback);
+
+  final DataMigration migration;
+  final DataMigrationCallback callback;
 }

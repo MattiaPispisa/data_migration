@@ -6,6 +6,7 @@ import 'package:data_migration/src/exceptions.dart';
 /// another one, either directly or as a [Future].
 typedef DataMigrationCallback = FutureOr<dynamic> Function(dynamic data);
 
+/// {@template data_migration}
 /// A migration between [fromVersion] and [toVersion].
 ///
 /// ```dart
@@ -16,8 +17,9 @@ typedef DataMigrationCallback = FutureOr<dynamic> Function(dynamic data);
 ///   down: (data) => (data as Map<String, dynamic>)['count'],
 /// );
 /// ```
+/// {@endtemplate}
 class DataMigration {
-  /// Creates a migration between [fromVersion] and [toVersion].
+  /// {@macro data_migration}
   ///
   /// Throws [InvalidMigrationVersionsException] if [fromVersion] is not lower
   /// than [toVersion].
