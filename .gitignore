@@ -8,4 +8,5 @@ pubspec.lock
 
 # FVM Version Cache
 .fvm/
-coverage/html
+coverage/
+.claude/plans/
