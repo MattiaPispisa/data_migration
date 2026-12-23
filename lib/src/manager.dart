@@ -17,8 +17,8 @@ import 'package:data_migration/src/exceptions.dart';
 ///   ),
 /// ]);
 ///
-/// final upgraded = await manager.migrateIfNeeded(3, fromVersion: 1);
-/// final downgraded = await manager.migrateIfNeeded(
+/// final upgraded = await manager.migrate(3, fromVersion: 1);
+/// final downgraded = await manager.migrate(
 ///   upgraded,
 ///   fromVersion: 2,
 ///   toVersion: 1,
@@ -82,8 +82,8 @@ class DataMigrationManager {
   /// Callbacks can be synchronous or asynchronous. Every error is reported
   /// through the returned [Future].
   ///
-  /// See [migrateIfNeededSync] to get the data without a [Future].
-  Future<dynamic> migrateIfNeeded(
+  /// See [migrateSync] to get the data without a [Future].
+  Future<dynamic> migrate(
     dynamic data, {
     required int fromVersion,
     int? toVersion,
@@ -109,8 +109,8 @@ class DataMigrationManager {
   /// [AsyncMigrationException] at the first one which returns a [Future]. This
   /// is known only by running it, so the callbacks before it have already run.
   ///
-  /// See [migrateIfNeeded] to apply asynchronous callbacks too.
-  dynamic migrateIfNeededSync(
+  /// See [migrate] to apply asynchronous callbacks too.
+  dynamic migrateSync(
     dynamic data, {
     required int fromVersion,
     int? toVersion,

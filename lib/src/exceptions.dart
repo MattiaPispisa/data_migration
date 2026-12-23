@@ -102,7 +102,7 @@ class AsyncMigrationException extends DataMigrationException {
   const AsyncMigrationException(this.fromVersion, this.toVersion)
       : super(
           'migration $fromVersion-$toVersion is asynchronous, '
-          'use migrateIfNeeded',
+          'use migrate',
         );
 
   /// The `fromVersion` of the migration.

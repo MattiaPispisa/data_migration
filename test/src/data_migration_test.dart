@@ -109,24 +109,24 @@ void main() {
       final manager = DataMigrationManager(migrations);
       migrations.add(step(2, 3));
 
-      expect(manager.migrateIfNeededSync('a', fromVersion: 1), 'a+2');
+      expect(manager.migrateSync('a', fromVersion: 1), 'a+2');
     });
   });
 
   group('migrating up', () {
     test('applies every migration', () {
-      expect(chain().migrateIfNeededSync('a', fromVersion: 1), 'a+2+3+4');
+      expect(chain().migrateSync('a', fromVersion: 1), 'a+2+3+4');
       expect(calls, ['up 1-2', 'up 2-3', 'up 3-4']);
     });
 
     test('starts from an intermediate version', () {
-      expect(chain().migrateIfNeededSync('a', fromVersion: 2), 'a+3+4');
+      expect(chain().migrateSync('a', fromVersion: 2), 'a+3+4');
       expect(calls, ['up 2-3', 'up 3-4']);
     });
 
     test('stops at an intermediate toVersion', () {
       expect(
-        chain().migrateIfNeededSync('a', fromVersion: 1, toVersion: 3),
+        chain().migrateSync('a', fromVersion: 1, toVersion: 3),
         'a+2+3',
       );
       expect(calls, ['up 1-2', 'up 2-3']);
@@ -137,14 +137,14 @@ void main() {
         [step(1, 2, hasDown: false), step(2, 3, hasDown: false)],
       );
 
-      expect(manager.migrateIfNeededSync('a', fromVersion: 1), 'a+2+3');
+      expect(manager.migrateSync('a', fromVersion: 1), 'a+2+3');
     });
   });
 
   group('migrating down', () {
     test('applies every migration', () {
       expect(
-        chain().migrateIfNeededSync('a+2+3+4', fromVersion: 4, toVersion: 1),
+        chain().migrateSync('a+2+3+4', fromVersion: 4, toVersion: 1),
         'a',
       );
       expect(calls, ['down 4-3', 'down 3-2', 'down 2-1']);
@@ -152,7 +152,7 @@ void main() {
 
     test('applies part of the migrations', () {
       expect(
-        chain().migrateIfNeededSync('a+2+3', fromVersion: 3, toVersion: 2),
+        chain().migrateSync('a+2+3', fromVersion: 3, toVersion: 2),
         'a+2',
       );
       expect(calls, ['down 3-2']);
@@ -160,10 +160,10 @@ void main() {
 
     test('after up returns the initial data', () {
       final manager = chain();
-      final migrated = manager.migrateIfNeededSync('a', fromVersion: 1);
+      final migrated = manager.migrateSync('a', fromVersion: 1);
 
       expect(
-        manager.migrateIfNeededSync(migrated, fromVersion: 4, toVersion: 1),
+        manager.migrateSync(migrated, fromVersion: 4, toVersion: 1),
         'a',
       );
     });
@@ -174,7 +174,7 @@ void main() {
       );
 
       expect(
-        manager.migrateIfNeededSync('a+3', fromVersion: 3, toVersion: 2),
+        manager.migrateSync('a+3', fromVersion: 3, toVersion: 2),
         'a',
       );
     });
@@ -185,7 +185,7 @@ void main() {
 
     test('when versions are equal', () {
       expect(
-        chain().migrateIfNeededSync(data, fromVersion: 2, toVersion: 2),
+        chain().migrateSync(data, fromVersion: 2, toVersion: 2),
         same(data),
       );
       expect(calls, isEmpty);
@@ -193,7 +193,7 @@ void main() {
 
     test('when versions are equal and unknown', () {
       expect(
-        chain().migrateIfNeededSync(data, fromVersion: 9, toVersion: 9),
+        chain().migrateSync(data, fromVersion: 9, toVersion: 9),
         same(data),
       );
       expect(calls, isEmpty);
@@ -201,7 +201,7 @@ void main() {
 
     test('when there are no migrations', () {
       expect(
-        DataMigrationManager([]).migrateIfNeededSync(data, fromVersion: 1),
+        DataMigrationManager([]).migrateSync(data, fromVersion: 1),
         same(data),
       );
     });
@@ -209,7 +209,7 @@ void main() {
     for (final version in const [4, 5]) {
       test('when data is at version $version and toVersion is omitted', () {
         expect(
-          chain().migrateIfNeededSync(data, fromVersion: version),
+          chain().migrateSync(data, fromVersion: version),
           same(data),
         );
         expect(calls, isEmpty);
@@ -222,13 +222,13 @@ void main() {
         DataMigrationManager([step(3, 4), step(1, 2), step(2, 3)]);
 
     test('is irrelevant going up', () {
-      expect(shuffled().migrateIfNeededSync('a', fromVersion: 1), 'a+2+3+4');
+      expect(shuffled().migrateSync('a', fromVersion: 1), 'a+2+3+4');
       expect(calls, ['up 1-2', 'up 2-3', 'up 3-4']);
     });
 
     test('is irrelevant going down', () {
       expect(
-        shuffled().migrateIfNeededSync('a+2+3+4', fromVersion: 4, toVersion: 1),
+        shuffled().migrateSync('a+2+3+4', fromVersion: 4, toVersion: 1),
         'a',
       );
       expect(calls, ['down 4-3', 'down 3-2', 'down 2-1']);
@@ -244,7 +244,7 @@ void main() {
       // 2-3 is the first missing one in execution order
       expect(
         () {
-          manager.migrateIfNeededSync('a+2+3+4', fromVersion: 4, toVersion: 1);
+          manager.migrateSync('a+2+3+4', fromVersion: 4, toVersion: 1);
         },
         throwsA(
           isA<MissingDownMigrationException>()
@@ -262,7 +262,7 @@ void main() {
 
       expect(
         () {
-          manager.migrateIfNeededSync('a', fromVersion: 1);
+          manager.migrateSync('a', fromVersion: 1);
         },
         throwsA(
           isA<MissingUpMigrationException>()
@@ -278,7 +278,7 @@ void main() {
 
       expect(
         () {
-          manager.migrateIfNeededSync('a', fromVersion: 1, toVersion: 3);
+          manager.migrateSync('a', fromVersion: 1, toVersion: 3);
         },
         throwsA(isA<MigrationPathNotFoundException>()),
       );
@@ -296,7 +296,7 @@ void main() {
 
       expect(
         () {
-          manager.migrateIfNeededSync('a', fromVersion: from, toVersion: to);
+          manager.migrateSync('a', fromVersion: from, toVersion: to);
         },
         throwsA(
           isA<MigrationPathNotFoundException>()
@@ -340,7 +340,7 @@ void main() {
     });
   });
 
-  group('migrateIfNeeded', () {
+  group('migrate', () {
     DataMigrationManager mixed(List<bool> isAsync) => DataMigrationManager([
           for (var i = 0; i < isAsync.length; i++)
             step(i + 1, i + 2, isAsync: isAsync[i]),
@@ -354,12 +354,11 @@ void main() {
       test('goes up and down with async callbacks $isAsync', () async {
         final manager = mixed(isAsync);
 
-        final up = manager.migrateIfNeeded('a', fromVersion: 1);
+        final up = manager.migrate('a', fromVersion: 1);
         expect(up, isA<Future<dynamic>>());
         expect(await up, 'a+2+3+4');
 
-        final down =
-            manager.migrateIfNeeded('a+2+3+4', fromVersion: 4, toVersion: 1);
+        final down = manager.migrate('a+2+3+4', fromVersion: 4, toVersion: 1);
         expect(await down, 'a');
         expect(calls, [
           'up 1-2',
@@ -374,7 +373,7 @@ void main() {
 
     test('returns unchanged data in a Future', () async {
       final data = Object();
-      final result = chain().migrateIfNeeded(data, fromVersion: 4);
+      final result = chain().migrate(data, fromVersion: 4);
 
       expect(result, isA<Future<dynamic>>());
       expect(await result, same(data));
@@ -390,11 +389,11 @@ void main() {
         ),
       ]);
 
-      expect(await manager.migrateIfNeeded('a', fromVersion: 1), 'typed');
+      expect(await manager.migrate('a', fromVersion: 1), 'typed');
     });
 
     test('reports a missing path through the Future', () async {
-      final result = chain().migrateIfNeeded('a', fromVersion: 1, toVersion: 9);
+      final result = chain().migrate('a', fromVersion: 1, toVersion: 9);
 
       await expectLater(
         result,
@@ -406,16 +405,16 @@ void main() {
     test('reports a missing callback through the Future', () async {
       final manager =
           DataMigrationManager([step(1, 2), step(2, 3, hasUp: false)]);
-      final result = manager.migrateIfNeeded('a', fromVersion: 1);
+      final result = manager.migrate('a', fromVersion: 1);
 
       await expectLater(result, throwsA(isA<MissingUpMigrationException>()));
       expect(calls, isEmpty);
     });
   });
 
-  group('migrateIfNeededSync', () {
+  group('migrateSync', () {
     test('returns a direct value', () {
-      final result = chain().migrateIfNeededSync('a', fromVersion: 1);
+      final result = chain().migrateSync('a', fromVersion: 1);
 
       expect(result, isNot(isA<Future<dynamic>>()));
       expect(result, 'a+2+3+4');
@@ -427,7 +426,7 @@ void main() {
       );
 
       expect(
-        () => manager.migrateIfNeededSync('a', fromVersion: 1),
+        () => manager.migrateSync('a', fromVersion: 1),
         throwsA(
           isA<AsyncMigrationException>()
               .having((e) => e.fromVersion, 'fromVersion', 2)
@@ -443,7 +442,7 @@ void main() {
       );
 
       expect(
-        () => manager.migrateIfNeededSync(
+        () => manager.migrateSync(
           'a+2+3',
           fromVersion: 3,
           toVersion: 1,
@@ -463,7 +462,7 @@ void main() {
       );
 
       expect(
-        manager.migrateIfNeededSync('a', fromVersion: 1, toVersion: 2),
+        manager.migrateSync('a', fromVersion: 1, toVersion: 2),
         'a+2',
       );
     });
@@ -478,7 +477,7 @@ void main() {
       ]);
 
       expect(
-        () => manager.migrateIfNeededSync('a', fromVersion: 1),
+        () => manager.migrateSync('a', fromVersion: 1),
         throwsA(isA<AsyncMigrationException>()),
       );
       // an unhandled async error would fail the test here
@@ -504,12 +503,12 @@ void main() {
           up: (data) => Future<String>.error(error),
         );
 
-    test('are thrown wrapped once by migrateIfNeededSync', () {
+    test('are thrown wrapped once by migrateSync', () {
       final manager =
           DataMigrationManager([step(1, 2), syncFailure(2), step(3, 4)]);
 
       expect(
-        () => manager.migrateIfNeededSync('a', fromVersion: 1),
+        () => manager.migrateSync('a', fromVersion: 1),
         throwsA(wrapped()),
       );
       expect(calls, ['up 1-2']);
@@ -517,7 +516,7 @@ void main() {
 
     test('are reported through the Future when sync', () async {
       final manager = DataMigrationManager([syncFailure(1), step(2, 3)]);
-      final result = manager.migrateIfNeeded('a', fromVersion: 1);
+      final result = manager.migrate('a', fromVersion: 1);
 
       await expectLater(result, throwsA(wrapped()));
       expect(calls, isEmpty);
@@ -527,7 +526,7 @@ void main() {
       final manager = DataMigrationManager(
         [step(1, 2, isAsync: true), asyncFailure(2), step(3, 4)],
       );
-      final result = manager.migrateIfNeeded('a', fromVersion: 1);
+      final result = manager.migrate('a', fromVersion: 1);
 
       await expectLater(result, throwsA(wrapped()));
       expect(calls, ['up 1-2']);
@@ -546,14 +545,14 @@ void main() {
       ]);
 
       try {
-        manager.migrateIfNeededSync('a', fromVersion: 1);
+        manager.migrateSync('a', fromVersion: 1);
         fail('expected an exception');
       } on DataMigrationException catch (_, stackTrace) {
         expect(stackTrace.toString(), contains('original trace'));
       }
 
       try {
-        await manager.migrateIfNeeded('a', fromVersion: 1);
+        await manager.migrate('a', fromVersion: 1);
         fail('expected an exception');
       } on DataMigrationException catch (_, stackTrace) {
         expect(stackTrace.toString(), contains('original trace'));

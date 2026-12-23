@@ -45,14 +45,14 @@ dependencies:
 2. Upgrade the data. Without `toVersion` the target is the latest version.
 
    ```dart
-   final latest = await migrator.migrateIfNeeded(3, fromVersion: 1);
+   final latest = await migrator.migrate(3, fromVersion: 1);
    // {counts: [3]}
    ```
 
 3. Downgrade the data by passing a lower `toVersion`.
 
    ```dart
-   final old = await migrator.migrateIfNeeded(
+   final old = await migrator.migrate(
      latest,
      fromVersion: 3,
      toVersion: 1,
@@ -65,15 +65,15 @@ omitted, when the data is already at or past the latest version (or there are no
 
 ### Sync or async
 
-Callbacks can return a value or a `Future`. `migrateIfNeeded` accepts both and always returns a
+Callbacks can return a value or a `Future`. `migrate` accepts both and always returns a
 `Future`, which also reports every error.
 
 Where you can't use `await` (a `fromJson`, a constructor, the initial state of a widget), use
-`migrateIfNeededSync`: it takes the same arguments, returns the data directly and throws the errors
+`migrateSync`: it takes the same arguments, returns the data directly and throws the errors
 immediately.
 
 ```dart
-final counter = migrator.migrateIfNeededSync(3, fromVersion: 1, toVersion: 2);
+final counter = migrator.migrateSync(3, fromVersion: 1, toVersion: 2);
 // {count: 3}
 ```
 
@@ -91,7 +91,7 @@ All of them extend `DataMigrationException`.
 | `MigrationPathNotFoundException`      | the migrations do not connect `fromVersion` to the target version                      |
 | `MissingUpMigrationException`         | a migration needed to go up has no `up` callback                                       |
 | `MissingDownMigrationException`       | a migration needed to go down has no `down` callback                                   |
-| `AsyncMigrationException`             | `migrateIfNeededSync` applies a callback that returns a `Future`                       |
+| `AsyncMigrationException`             | `migrateSync` applies a callback that returns a `Future`                       |
 | `DataMigrationException`              | a callback fails; `message` is the original error                                      |
 
 The path and missing callback checks happen before any callback runs.
@@ -130,7 +130,14 @@ final counterV1DataMigration = DataMigration(
 );
 ```
 
-`migrateIfNeeded` is used as before.
+On the manager, `migrateIfNeeded` is now `migrate`, with the same arguments:
+
+```dart
+// before
+await migrator.migrateIfNeeded(data, fromVersion: 1);
+// after
+await migrator.migrate(data, fromVersion: 1);
+```
 
 See the [changelog](./CHANGELOG.md) for all the breaking changes.
 
